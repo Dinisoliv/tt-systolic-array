@@ -18,6 +18,10 @@ module pe #(
     // Product: combinational, signed x signed -> signed, 2*IN_W bits.
     wire signed [2*IN_W-1:0] prod = a_in * b_in;
 
+    // Sign-extend the product to the accumulator width explicitly
+    // (copy the sign bit into the new top bits).
+    wire signed [ACC_W-1:0] prod_ext = {{(ACC_W-2*IN_W){prod[2*IN_W-1]}}, prod};
+
     always @(posedge clk) begin
         if (!rst_n) begin
             a_out <= 0;
@@ -29,7 +33,7 @@ module pe #(
             if (clr)
                 acc <= 0;           // clear has priority
             else if (en)
-                acc <= acc + prod;  // MAC; wraps on overflow
+                acc <= acc + prod_ext;  // MAC; wraps on overflow
         end
     end
 

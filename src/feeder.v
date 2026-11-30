@@ -14,8 +14,8 @@ module feeder #(
     input  wire [N*IN_W-1:0]    wdata,   // element c at wdata[c*IN_W +: IN_W]
     // ---- read side: skewed edges for the array ----
     input  wire [CNT_W-1:0]     t,       // current compute cycle
-    output reg  [N*IN_W-1:0]    a_left,  // -> systolic_array.a_left
-    output reg  [N*IN_W-1:0]    b_top    // -> systolic_array.b_top
+    output wire [N*IN_W-1:0]    a_left,  // -> systolic_array.a_left
+    output wire [N*IN_W-1:0]    b_top    // -> systolic_array.b_top
 );
 
     reg [N*IN_W-1:0] a_mem [0:N-1];      // a_mem[i] = row i of A
@@ -39,17 +39,27 @@ module feeder #(
     // Row i of A and column i of B are both delayed by i cycles, so one loop
     // with k = t - i drives both edges:
     //   a_left row i = A[i][k]     b_top col i = B[k][i]
-    integer i, k;
-    always @* begin
-        a_left = 0;                      // defaults: zero outside the matrix,
-        b_top  = 0;                      // and no latches
-        for (i = 0; i < N; i = i + 1) begin
-            k = t - i;
-            if (t >= i && k < N) begin
-                a_left[i*IN_W +: IN_W] = a_mem[i][k*IN_W +: IN_W];
-                b_top [i*IN_W +: IN_W] = b_mem[k][i*IN_W +: IN_W];
+    // Every value here is CNT_W bits wide, so no widths are mixed.
+    localparam RW = $clog2(N);
+    localparam [CNT_W-1:0] N_T = N;          // N as a CNT_W-bit constant
+
+    genvar gi;
+    generate
+        for (gi = 0; gi < N; gi = gi + 1) begin : g_skew
+            localparam [CNT_W-1:0] I = gi;   // this row's skew, CNT_W bits
+            wire [CNT_W-1:0] k     = t - I;  // element index (only used when valid)
+            wire             started;        // t >= I (always true for row 0)
+            if (gi == 0) begin : g_first
+                assign started = 1'b1;
+            end else begin : g_rest
+                assign started = (t >= I);
             end
+            wire             valid = started && (k < N_T);
+            wire [RW-1:0]    ki    = k[RW-1:0];
+
+            assign a_left[gi*IN_W +: IN_W] = valid ? a_mem[gi][ki*IN_W +: IN_W] : {IN_W{1'b0}};
+            assign b_top [gi*IN_W +: IN_W] = valid ? b_mem[ki][gi*IN_W +: IN_W] : {IN_W{1'b0}};
         end
-    end
+    endgenerate
 
 endmodule

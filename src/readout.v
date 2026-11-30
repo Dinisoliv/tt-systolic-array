@@ -15,9 +15,8 @@ module readout #(
     // 1. pick one accumulator (a 4:1 mux of 12-bit values)
     wire signed [ACC_W-1:0] acc = acc_flat[idx*ACC_W +: ACC_W];
 
-    // 2. sign-extend to 16 bits: assigning a narrower signed wire to a
-    //    wider signed wire copies the sign bit into the new top bits
-    wire signed [15:0] acc16 = acc;
+    // 2. sign-extend to 16 bits: copy the sign bit into the new top bits
+    wire signed [15:0] acc16 = {{(16-ACC_W){acc[ACC_W-1]}}, acc};
 
     // 3. pick the byte
     assign dout = hi ? acc16[15:8] : acc16[7:0];
